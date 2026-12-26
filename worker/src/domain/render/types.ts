@@ -1,5 +1,5 @@
 import type { Industry, SampleSource } from "../validate.ts";
-import type { VenueKind } from "./venue.ts";
+import type { VenueHeadings, VenueKind } from "./venue.ts";
 
 export type { SampleSource };
 
@@ -72,6 +72,7 @@ export interface MenuItem {
  */
 export interface SkeletonContext {
   readonly venueKind: VenueKind;
+  readonly headings: VenueHeadings;
   readonly headline: string;
   readonly lead: string; // クリシェ除去後。落ちたら ""
   readonly tagline: string; // 店主自筆と判定できたときだけ。機械文なら ""

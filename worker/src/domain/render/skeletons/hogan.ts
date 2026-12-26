@@ -1,6 +1,5 @@
 import { footerHtml, renderActionLinks, renderContactRows, renderMenuItems } from "../parts.ts";
 import type { HeadlineParts, Palette, Skeleton, SkeletonContext } from "../types.ts";
-import { headingsForVenue } from "../venue.ts";
 
 const FIXED = {
   paper: "#FCFBF4",
@@ -157,7 +156,7 @@ function miseLine(ctx: SkeletonContext): string {
 }
 
 function body(ctx: SkeletonContext): string {
-  const headings = headingsForVenue(ctx.venueKind, HEADINGS);
+  const { headings } = ctx;
   const tagline = ctx.tagline ? `<p class="tagline">${ctx.tagline}</p>` : "";
   const sampleNotice = ctx.isSample ? `<p class="sample-notice">${ctx.sampleNoticeHtml}</p>` : "";
   const lead = ctx.lead ? `<p class="lead">${ctx.lead}</p>` : "";
@@ -198,7 +197,7 @@ function body(ctx: SkeletonContext): string {
 
 export const HOGAN: Skeleton = {
   key: "方眼",
-  industries: ["飲食店", "教室・スクール", "小売・物販", "修理・住まいのサービス", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
+  industries: ["飲食店", "教室・スクール", "小売・物販", "修理・住まいのサービス", "宿・民泊", "農家・直売所", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
   palettes: PALETTES,
   headings: HEADINGS,
   contactLabels: CONTACT_LABELS,

@@ -1,6 +1,5 @@
 import { footerHtml, renderActionLinks, renderMenuItems } from "../parts.ts";
 import type { HeadlineParts, Palette, Skeleton, SkeletonContext } from "../types.ts";
-import { headingsForVenue } from "../venue.ts";
 
 const FIXED = {
   paper: "#EDE6D6",
@@ -186,7 +185,7 @@ function contactSection(ctx: SkeletonContext): string {
 }
 
 function body(ctx: SkeletonContext): string {
-  const headings = headingsForVenue(ctx.venueKind, HEADINGS);
+  const { headings } = ctx;
   const industryFuda = ctx.word ? `<span class="mokusatsu industry">${ctx.word}</span>` : "";
   const areaFuda = ctx.areaFull ? `<span class="mokusatsu">${ctx.areaFull}</span>` : "";
   const fudaRow = industryFuda || areaFuda ? `<div class="fuda-row">${industryFuda}${areaFuda}</div>` : "";

@@ -35,6 +35,8 @@ test("resolveVenueKindは明示業種を優先し、「その他」だけ名称�
     ["教室・スクール", "shop"],
     ["小売・物販", "shop"],
     ["修理・住まいのサービス", "shop"],
+    ["宿・民泊", "shop"],
+    ["農家・直売所", "shop"],
     ["士業・専門サービス", "office"],
     ["不動産・建設", "company"],
     ["医療・クリニック", "clinic"],
@@ -143,6 +145,38 @@ test("Workers AIとAnthropicの呼び出しは入力から解決したVenueKind�
   assert.ok(String(anthropicBody?.system).includes("会社の紹介サイト"));
   const anthropicMessages = anthropicBody?.messages as { role: string; content: string }[];
   assert.ok(anthropicMessages[0].content.includes("名称と業種"));
+});
+
+test("宿と農家の紹介では来店を前提にせず、入力にないサービスを補わないよう指示する", async () => {
+  const cases = [
+    ["宿・民泊", "山あいのゲストハウス", "宿泊", "食事"],
+    ["農家・直売所", "ひなた農園", "農産物", "直売"],
+  ] as const;
+  for (const [industry, name, subject, service] of cases) {
+    let messages: { content: string }[] = [];
+    await generateContentWorkersAi(input(industry, name), {
+      AI: {
+        async run(_model, options) {
+          messages = options.messages as { content: string }[];
+          return { response: safeContent };
+        },
+      },
+    });
+    const [system, user] = messages;
+    assert.ok(system.content.includes(subject));
+    assert.ok(system.content.includes(service));
+    assert.doesNotMatch(system.content, /来店を待つ気持ち/u);
+    assert.ok(user.content.includes("名称と業種"));
+    assert.ok(user.content.includes(`"industry":"${industry}"`));
+
+    const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.system, system.content);
+      assert.equal(body.messages[0].content, user.content);
+      return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(safeContent) }] }));
+    }) as typeof fetch;
+    await generateContentAnthropic(input(industry, name), { ANTHROPIC_API_KEY: "test" }, fakeFetch);
+  }
 });
 
 test("非店舗（office）のLLMプロンプトには審査カテゴリ名を渡さず、名称から拾った実際の職種語を渡す", async () => {

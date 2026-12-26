@@ -4,7 +4,7 @@ import type { Industry, SampleSource, SiteInput } from "../validate.ts";
 import { sampleTtlDays } from "../sample.ts";
 import { pickIndex, seedOf } from "./hash.ts";
 import { buildHeadline } from "./headline.ts";
-import { badgeWordFor, resolveVenueKind, venueNoun, type VenueKind } from "./venue.ts";
+import { badgeWordFor, headingsForVenue, resolveVenueKind, venueNoun, type VenueKind } from "./venue.ts";
 import type {
   ActionLink,
   Area,
@@ -76,6 +76,8 @@ const INDUSTRY_WORDS: Record<Industry, string | null> = {
   "教室・スクール": "教室・スクール",
   "小売・物販": "小売・物販",
   "修理・住まいのサービス": "修理・住まいのサービス",
+  "宿・民泊": "宿・民泊",
+  "農家・直売所": "農家・直売所",
   "士業・専門サービス": "士業・専門サービス",
   "不動産・建設": "不動産・建設",
   "医療・クリニック": "医療・クリニック",
@@ -99,15 +101,17 @@ const HEADLINE_INDUSTRY_WORDS: Record<Industry, string | null> = {
   "教室・スクール": "教室",
   "小売・物販": "お店",
   "修理・住まいのサービス": "暮らしの相談先",
+  "宿・民泊": "宿",
+  "農家・直売所": null, // 「農家」と「直売所」のどちらかは入力だけでは決められない
   "士業・専門サービス": "事務所",
   "不動産・建設": "会社",
   "医療・クリニック": "医院",
   その他: null,
 };
 
-/** 見出し文用のジャンル語（カフェ）を最優先、無ければ見出し用に言い換えた業種語。どちらも無ければ null。 */
+/** 具体的なジャンル語を優先。「地域名の農家・直売所」など業種名そのものなら見出し用に言い換える。 */
 export const resolveHeadlineWord = (genre: string | null, industry: Industry): string | null =>
-  genre ?? HEADLINE_INDUSTRY_WORDS[industry];
+  genre && genre !== industry ? genre : HEADLINE_INDUSTRY_WORDS[industry];
 
 // ---- 見出し語と店名の重複回避（2026-08-19追加指摘）----
 //
@@ -495,6 +499,7 @@ export function buildSkeletonContext(
 
   return {
     venueKind,
+    headings: headingsForVenue(venueKind, skeleton.headings, input.industry),
     headline: escapeHtml(rawHeadline),
     lead: escapeHtml(lead),
     tagline: escapeHtml(tagline),

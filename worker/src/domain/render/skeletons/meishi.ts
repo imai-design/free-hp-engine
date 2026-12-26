@@ -1,6 +1,5 @@
 import { footerHtml, renderActionLinks, renderContactRows, renderMenuItems } from "../parts.ts";
 import type { HeadlineParts, Palette, Skeleton, SkeletonContext } from "../types.ts";
-import { headingsForVenue } from "../venue.ts";
 
 // 既存5配色の固定トークン。新テーマは骨格を保ったまま、必要な地色・文字色だけ上書きする。
 const FIXED = {
@@ -200,7 +199,7 @@ function frontInfoLine(ctx: SkeletonContext): string {
 }
 
 function body(ctx: SkeletonContext): string {
-  const headings = headingsForVenue(ctx.venueKind, HEADINGS);
+  const { headings } = ctx;
   const field = ctx.initial
     ? `<div class="meishi__field"><span class="deboss" aria-hidden="true">${ctx.initial}</span></div>`
     : "";
@@ -254,7 +253,7 @@ function body(ctx: SkeletonContext): string {
 
 export const MEISHI: Skeleton = {
   key: "名刺",
-  industries: ["飲食店", "美容・サロン", "教室・スクール", "小売・物販", "修理・住まいのサービス", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
+  industries: ["飲食店", "美容・サロン", "教室・スクール", "小売・物販", "修理・住まいのサービス", "宿・民泊", "農家・直売所", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
   palettes: PALETTES,
   headings: HEADINGS,
   contactLabels: CONTACT_LABELS,

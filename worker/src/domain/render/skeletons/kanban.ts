@@ -1,6 +1,6 @@
 import { footerHtml, renderActionLinks, renderMenuItems, SAMPLE_STORE_NAME_PREFIX } from "../parts.ts";
 import type { HeadlineParts, Palette, Skeleton, SkeletonContext } from "../types.ts";
-import { headingsForVenue, venueNoun } from "../venue.ts";
+import { venueNoun } from "../venue.ts";
 
 /*
  * WCAG AA contrast ratios (sRGB, foreground/background).
@@ -239,12 +239,12 @@ function contactSection(ctx: SkeletonContext): string {
       return `<p class="contact-row${phoneClass}"><span class="contact-label">${CONTACT_LABELS[row.kind]}</span><span class="contact-value">${row.valueHtml}</span></p>`;
     })
     .join("");
-  const heading = ctx.venueKind === "shop" ? "店の案内" : `${venueNoun(ctx.venueKind)}の案内`;
+  const heading = ctx.headings.contact ?? (ctx.venueKind === "shop" ? "店の案内" : `${venueNoun(ctx.venueKind)}の案内`);
   return `<section class="panel contact"><h2>${heading}</h2>${rows}</section>`;
 }
 
 function body(ctx: SkeletonContext): string {
-  const headings = headingsForVenue(ctx.venueKind, HEADINGS);
+  const { headings } = ctx;
   const tagline = ctx.tagline ? `<p class="tagline">${ctx.tagline}</p>` : "";
   const lead = ctx.lead ? `<p class="hero__lead">${ctx.lead}</p>` : "";
   const sampleNotice = ctx.isSample ? `<p class="sample-notice">${ctx.sampleNoticeHtml}</p>` : "";
@@ -283,7 +283,7 @@ function body(ctx: SkeletonContext): string {
 
 export const KANBAN: Skeleton = {
   key: "看板",
-  industries: ["飲食店", "小売・物販", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
+  industries: ["飲食店", "小売・物販", "農家・直売所", "士業・専門サービス", "不動産・建設", "医療・クリニック", "その他"],
   palettes: PALETTES,
   headings: HEADINGS,
   contactLabels: CONTACT_LABELS,

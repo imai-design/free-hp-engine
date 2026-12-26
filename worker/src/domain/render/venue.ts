@@ -8,6 +8,8 @@ const VENUE_KIND_BY_INDUSTRY: Readonly<Record<Exclude<Industry, "その他">, Ve
   "教室・スクール": "shop",
   "小売・物販": "shop",
   "修理・住まいのサービス": "shop",
+  "宿・民泊": "shop",
+  "農家・直売所": "shop",
   "士業・専門サービス": "office",
   "不動産・建設": "company",
   "医療・クリニック": "clinic",
@@ -41,6 +43,7 @@ export interface VenueHeadings {
   readonly about: string;
   readonly highlights: string;
   readonly closing: string;
+  readonly contact?: string;
 }
 
 const NON_SHOP_HEADINGS: Readonly<Record<Exclude<VenueKind, "shop">, VenueHeadings>> = {
@@ -49,8 +52,14 @@ const NON_SHOP_HEADINGS: Readonly<Record<Exclude<VenueKind, "shop">, VenueHeadin
   clinic: { about: "診療内容", highlights: "主な診療", closing: "ご来院の前に" },
 };
 
-/** 店舗向けの既存見出しはそのまま残し、非店舗だけ共通の見出しへ差し替える。 */
-export function headingsForVenue(kind: VenueKind, shopHeadings: VenueHeadings): VenueHeadings {
+/** 宿を「店」と呼んだり、店頭販売の記載がない農家に来店を促したりしない。 */
+export function headingsForVenue(kind: VenueKind, shopHeadings: VenueHeadings, industry?: Industry): VenueHeadings {
+  if (industry === "宿・民泊") {
+    return { about: "宿のご紹介", highlights: "大切にしていること", closing: "ご宿泊をお考えの方へ", contact: "宿のご案内" };
+  }
+  if (industry === "農家・直売所") {
+    return { about: "ご紹介", highlights: "大切にしていること", closing: "ごあいさつ", contact: "お問い合わせ" };
+  }
   return kind === "shop" ? shopHeadings : NON_SHOP_HEADINGS[kind];
 }
 

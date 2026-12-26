@@ -19,6 +19,8 @@
   const typeBlocks = {
     "飲食店": preview.querySelector('[data-type-block="restaurant"]'),
     "美容・サロン": preview.querySelector('[data-type-block="beauty"]'),
+    "宿・民泊": preview.querySelector('[data-type-block="lodging"]'),
+    "農家・直売所": preview.querySelector('[data-type-block="farm"]'),
     "その他": preview.querySelector('[data-type-block="other"]')
   };
   const moodColors = {
