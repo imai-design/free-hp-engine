@@ -3,7 +3,7 @@ import type { VenueKind } from "./venue.ts";
 
 export type { SampleSource };
 
-export type SkeletonKey = "名刺" | "暖簾" | "短冊" | "方眼" | "看板";
+export type SkeletonKey = "名刺" | "暖簾" | "短冊" | "方眼" | "看板" | "押し花";
 export type Temperature = "warm" | "calm" | "fresh" | "lively" | "moody" | "plain";
 
 export interface Palette {

@@ -61,8 +61,8 @@ test("店名が同じでも住所が違えば、別の顔になり得る（チ�
 
 const EXPECTED_SKELETONS_BY_INDUSTRY: Record<Industry, readonly SkeletonKey[]> = {
   飲食店: ["暖簾", "名刺", "方眼", "看板"],
-  "美容・サロン": ["名刺", "短冊"],
-  "教室・スクール": ["名刺", "短冊", "方眼"],
+  "美容・サロン": ["名刺", "短冊", "押し花"],
+  "教室・スクール": ["名刺", "短冊", "方眼", "押し花"],
   "小売・物販": ["名刺", "短冊", "方眼", "看板"],
   "修理・住まいのサービス": ["名刺", "短冊", "方眼"],
   "士業・専門サービス": ["名刺", "短冊", "方眼", "看板"],
@@ -101,7 +101,7 @@ test("暖簾は飲食店以外には絶対に割り当てない（審査指摘�
   }
 });
 
-// ---- ③ 5骨格それぞれがレンダリングできて、WCAG用のCSS変数を持つ ----
+// ---- ③ 全骨格それぞれがレンダリングできて、WCAG用のCSS変数を持つ ----
 
 const SKELETON_CASES: readonly { skeleton: SkeletonKey; industry: Industry }[] = [
   { skeleton: "名刺", industry: "その他" },
@@ -109,18 +109,19 @@ const SKELETON_CASES: readonly { skeleton: SkeletonKey; industry: Industry }[] =
   { skeleton: "短冊", industry: "美容・サロン" },
   { skeleton: "方眼", industry: "飲食店" },
   { skeleton: "看板", industry: "小売・物販" },
+  { skeleton: "押し花", industry: "美容・サロン" },
 ];
 
 const NEW_THEME_CASES = [
   {
     theme: "たのしい",
     temperature: "lively",
-    palettes: { 名刺: "木苺", 暖簾: "祭青", 短冊: "リボン", 方眼: "青空インク", 看板: "ネオン菫" },
+    palettes: { 名刺: "木苺", 暖簾: "祭青", 短冊: "リボン", 方眼: "青空インク", 看板: "ネオン菫", 押し花: "金盞花" },
   },
   {
     theme: "しっとり",
     temperature: "moody",
-    palettes: { 名刺: "夜紫", 暖簾: "宵紫", 短冊: "宵霞", 方眼: "葡萄酒インク", 看板: "黒葡萄" },
+    palettes: { 名刺: "夜紫", 暖簾: "宵紫", 短冊: "宵霞", 方眼: "葡萄酒インク", 看板: "黒葡萄", 押し花: "紫陽花" },
   },
 ] as const satisfies readonly {
   theme: ColorTheme;
@@ -128,7 +129,7 @@ const NEW_THEME_CASES = [
   palettes: Readonly<Record<SkeletonKey, string>>;
 }[];
 
-test("5骨格それぞれがレンダリングでき、--photo-aspect / --photo-max / --dye-max を必ず持つ", () => {
+test("全骨格それぞれがレンダリングでき、--photo-aspect / --photo-max / --dye-max を必ず持つ", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry });
     const html = renderSite(input, baseContent, { skeleton });
@@ -141,7 +142,7 @@ test("5骨格それぞれがレンダリングでき、--photo-aspect / --photo-
   }
 });
 
-test("5骨格の節見出しは店舗向けを維持し、office/company/clinicではVenueKind別の3見出しになる", () => {
+test("全骨格の節見出しは店舗向けを維持し、office/company/clinicではVenueKind別の3見出しになる", () => {
   const venueCases = [
     { industry: "士業・専門サービス", headings: ["業務内容", "主なご相談", "ご相談の前に"] },
     { industry: "不動産・建設", headings: ["事業内容", "取り扱い", "お問い合わせの前に"] },
@@ -162,7 +163,7 @@ test("5骨格の節見出しは店舗向けを維持し、office/company/clinic�
   }
 });
 
-test("新テーマ2つは入力検証を通り、各テーマ×5骨格で正しいdata-配色属性までレンダリングされる", () => {
+test("新テーマ2つは入力検証を通り、各テーマ×全骨格で正しいdata-配色属性までレンダリングされる", () => {
   assert.deepEqual(COLOR_THEMES, ["あたたかい", "落ち着いた", "さわやか", "たのしい", "しっとり"]);
 
   for (const { theme, temperature, palettes } of NEW_THEME_CASES) {
@@ -185,7 +186,7 @@ test("新テーマ2つは入力検証を通り、各テーマ×5骨格で正し�
   }
 });
 
-test("5骨格とも、写真あり/なし・住所なし・店名40文字・店名がラテン・highlights0件・見本(sample:true)で例外を投げない", () => {
+test("全骨格で、写真あり/なし・住所なし・店名40文字・店名がラテン・highlights0件・見本(sample:true)で例外を投げない", () => {
   const png24byte = (width: number, height: number): string => {
     const bytes = [
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -219,7 +220,7 @@ test("5骨格とも、写真あり/なし・住所なし・店名40文字・店�
   }
 });
 
-test("見本の断り書きはsampleSourceで文言が変わる（5骨格すべて・threadsは地図由来の文言を含まない）", () => {
+test("見本の断り書きはsampleSourceで文言が変わる（全骨格・threadsは地図由来の文言を含まない）", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry });
     const mapHtml = renderSite(input, baseContent, { skeleton, sample: true });
@@ -230,7 +231,7 @@ test("見本の断り書きはsampleSourceで文言が変わる（5骨格すべ�
   }
 });
 
-test("5骨格のmap/threads見本は最上部に非公式・未承認・削除窓口の帯を出し、通常サイトには出さない", () => {
+test("全骨格のmap/threads見本は最上部に非公式・未承認・削除窓口の帯を出し、通常サイトには出さない", () => {
   const expected = "これは AIホームページ製作所（freehp.jp）が提案用に作った非公式の見本です。麦の香様の公式サイトではなく、承諾も得ていません。掲載を望まれない場合は info@freehp.jp までご連絡ください（すぐに非公開にします）。";
 
   for (const { skeleton, industry } of SKELETON_CASES) {
@@ -250,7 +251,7 @@ test("5骨格のmap/threads見本は最上部に非公式・未承認・削除�
 
 // ---- 匿名見本 sampleSource:"anonymous"（2026-08-21追加：社名を出さない仮名見本用） ----
 
-test("sampleSource:anonymousは上部の帯・本文の断り書き・フッターの3箇所すべてが架空見本向けの文言になり、旧文言（承諾・地図サービス・14日）を含まない（5骨格すべて）", () => {
+test("sampleSource:anonymousは上部の帯・本文の断り書き・フッターの3箇所すべてが架空見本向けの文言になり、旧文言（承諾・地図サービス・14日）を含まない（全骨格）", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry, storeName: "◯◯建設（見本）" });
     const html = renderSite(input, baseContent, { skeleton, sample: true, sampleSource: "anonymous" });
@@ -520,7 +521,7 @@ test("resolveHeadlineWord: 業種ラベルは見出し用に自然な言い方�
   }
 });
 
-test("見出し(h1相当)に業種ラベルがそのまま入らない（5骨格×対応業種を総当たり）", () => {
+test("見出し(h1相当)に業種ラベルがそのまま入らない（全骨格×対応業種を総当たり）", () => {
   // 言い換え前の生の業種ラベル。ページ内の他要素（kanban__meta のバッジ等）には出てよいが、
   // 見出し文にだけは出てはいけない。
   const RAW_INDUSTRY_LABEL: Record<Industry, string | null> = {
@@ -740,6 +741,56 @@ function contrastRatio(a: string, b: string): number {
 }
 
 const AA_MIN_CONTRAST = 4.5;
+
+test("押し花はサロン・教室向け。自動選択でも5テーマとも同じ入力から同じHTMLを作る", () => {
+  const themes = [
+    ["あたたかい", "山茶花"], ["落ち着いた", "桔梗"], ["さわやか", "鈴蘭"],
+    ["たのしい", "金盞花"], ["しっとり", "紫陽花"],
+  ] as const;
+  for (const [colorTheme, palette] of themes) {
+    const input = baseInput({
+      storeName: "髪室こはる", industry: "美容・サロン", address: "京都府京都市左京区",
+      colorTheme, menuText: "カット & ブロー｜4,000円\n前髪カット",
+      reserveUrl: "https://example.com/reserve", instagram: "example", lineOfficial: "@example",
+    });
+    const html = renderSite(input, baseContent);
+    assert.equal(html, renderSite({ ...input }, { ...baseContent }));
+    assert.ok(html.includes(`data-型="押し花" data-配色="${palette}"`));
+    assert.ok(html.includes('<h1>髪室こはる</h1>'));
+    assert.ok(html.includes("カット &amp; ブロー"));
+    assert.ok(html.includes("4,000円"));
+    assert.ok(html.includes("前髪カット"));
+    assert.ok(html.includes('href="tel:0312345678"'));
+    for (const label of ["予約する", "Instagram", "LINE公式"]) assert.ok(html.includes(`>${label}</a>`));
+  }
+});
+
+test("押し花は未入力の写真・特長・料金・連絡先・行動ボタンの枠を残さない", () => {
+  const input = baseInput({
+    industry: "教室・スクール", storeName: "草木染め教室",
+    address: undefined, phone: undefined, businessHours: undefined,
+  });
+  const html = renderSite(input, { ...baseContent, highlights: [] }, { skeleton: "押し花" });
+  assert.ok(html.includes("<h1>草木染め教室</h1>"));
+  assert.ok(html.includes('<svg class="flowers"'));
+  assert.doesNotMatch(html, /<figure|<ul|<dl|メニュー・料金|class="actions"/u);
+});
+
+test("WCAG AA 4.5:1: 押し花の本文・補助色・見出し・ボタンを全配色で検算する", () => {
+  const skeleton = SKELETONS.find((s) => s.key === "押し花");
+  assert.ok(skeleton);
+  assert.equal(skeleton.palettes.length, 5);
+  assert.doesNotMatch(skeleton.css, /#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\(/iu);
+  for (const { key, vars } of skeleton.palettes) {
+    for (const background of ["paper", "wash"]) {
+      for (const foreground of ["ink", "muted", "accent"]) {
+        // 予約ボタンの白抜き（paper / accent）は逆順でも同じ比率。
+        const ratio = contrastRatio(vars[foreground], vars[background]);
+        assert.ok(ratio >= AA_MIN_CONTRAST, `${key}: ${foreground}/${background} ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+});
 
 test("WCAG AA 4.5:1: 名刺の本文色(ink)と補助色(sub)は、8配色すべてでcard/paperの上で基準を満たす", () => {
   const meishi = SKELETONS.find((skeleton) => skeleton.key === "名刺");

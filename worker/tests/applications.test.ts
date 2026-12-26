@@ -180,22 +180,24 @@ test("handleDomainRequest: 成功時にkind=domain_requestでINSERTする", asyn
   assert.equal(values[2], "kissa-kaeru"); // siteUrlから拾ったslug
 });
 
-function adminRequest(query: string): Request {
-  return new Request(`https://free-hp-engine.example.workers.dev/api/admin/applications${query}`);
+function adminRequest(key: string | null, query = ""): Request {
+  return new Request(`https://free-hp-engine.example.workers.dev/api/admin/applications${query}`, {
+    headers: key === null ? {} : { authorization: `Bearer ${key}` },
+  });
 }
 
 test("admin: ADMIN_KEY未設定なら404で経路を隠す", async () => {
-  const response = await handleRequest(adminRequest("?key=anything"), baseEnv({ DB: new MockD1() }));
+  const response = await handleRequest(adminRequest("anything"), baseEnv({ DB: new MockD1() }));
   assert.equal(response.status, 404);
 });
 
 test("admin: keyが一致しなければ401", async () => {
-  const response = await handleRequest(adminRequest("?key=wrong"), baseEnv({ DB: new MockD1(), ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(adminRequest("wrong"), baseEnv({ DB: new MockD1(), ADMIN_KEY: "correct-key" }));
   assert.equal(response.status, 401);
 });
 
 test("admin: DB未設定なら503", async () => {
-  const response = await handleRequest(adminRequest("?key=correct-key"), baseEnv({ ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(adminRequest("correct-key"), baseEnv({ ADMIN_KEY: "correct-key" }));
   assert.equal(response.status, 503);
 });
 
@@ -227,7 +229,7 @@ test("admin: 既定でCSV(UTF-8 BOM・日本語ヘッダー)を返す", async ()
     extra_json: null,
     note: null,
   }];
-  const response = await handleRequest(adminRequest("?key=correct-key"), baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(adminRequest("correct-key"), baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /text\/csv/u);
   // .text()はUTF-8デコード時に先頭のBOMを取り除く仕様(WHATWG Encoding Standard)なので、
@@ -241,14 +243,14 @@ test("admin: 既定でCSV(UTF-8 BOM・日本語ヘッダー)を返す", async ()
 
 test("admin: format=jsonでJSONを返す", async () => {
   const db = new MockD1();
-  const response = await handleRequest(adminRequest("?key=correct-key&format=json"), baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(adminRequest("correct-key", "?format=json"), baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
   assert.equal(response.status, 200);
   const result = await response.json() as { items: unknown[] };
   assert.deepEqual(result.items, []);
 });
 
 test("admin: sinceが不正な値なら422", async () => {
-  const response = await handleRequest(adminRequest("?key=correct-key&since=not-a-date"), baseEnv({ DB: new MockD1(), ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(adminRequest("correct-key", "?since=not-a-date"), baseEnv({ DB: new MockD1(), ADMIN_KEY: "correct-key" }));
   assert.equal(response.status, 422);
 });
 
@@ -257,7 +259,7 @@ test("admin: 鍵の総当たりは同一IPからのレート制限で頭打ち�
   const env = baseEnv({ SITES: store, DB: new MockD1(), ADMIN_KEY: "correct-key" });
   let lastResponse: Response | undefined;
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    lastResponse = await handleRequest(adminRequest("?key=wrong"), env);
+    lastResponse = await handleRequest(adminRequest("wrong"), env);
   }
   assert.equal(lastResponse?.status, 429);
 });
@@ -272,19 +274,24 @@ test("admin: Authorization: Bearer ヘッダーが正式な渡し方で、非推
   assert.equal(response.headers.get("x-deprecated-auth"), null);
 });
 
+// ?key= の後方互換と優先順位は、移行期間内（2026-09-17 UTC より前）の日時で検証する。
+const queryKeyWindow = { now: () => Date.parse("2026-09-01T00:00:00Z") };
+
 test("admin: ?key= でも従来どおり動くが、後方互換の警告ヘッダーX-Deprecated-Authが付く", async () => {
   const db = new MockD1();
-  const response = await handleRequest(adminRequest("?key=correct-key&format=json"), baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
+  const response = await handleRequest(
+    adminRequest(null, "?key=correct-key&format=json"),
+    baseEnv({ DB: db, ADMIN_KEY: "correct-key" }),
+    queryKeyWindow,
+  );
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("x-deprecated-auth"), "query");
 });
 
 test("admin: Authorizationヘッダーと?key=の両方があればヘッダーを優先する", async () => {
   const db = new MockD1();
-  const request = new Request(`https://free-hp-engine.example.workers.dev/api/admin/applications?key=wrong&format=json`, {
-    headers: { authorization: "Bearer correct-key" },
-  });
-  const response = await handleRequest(request, baseEnv({ DB: db, ADMIN_KEY: "correct-key" }));
+  const request = adminRequest("correct-key", "?key=wrong&format=json");
+  const response = await handleRequest(request, baseEnv({ DB: db, ADMIN_KEY: "correct-key" }), queryKeyWindow);
   assert.equal(response.status, 200, "?keyが間違っていてもAuthorizationヘッダーが正しければ通る");
   assert.equal(response.headers.get("x-deprecated-auth"), null);
 });
@@ -294,7 +301,7 @@ test("admin: failed=1 でD1保存に失敗しKVへ退避した申込の件数だ
   await store.put("dbfail:2026-08-18T00:00:00.000Z:slug-a", JSON.stringify({ storeName: "非公開の店名" }));
   await store.put("dbfail:2026-08-18T00:01:00.000Z:slug-b", JSON.stringify({ storeName: "もう1件" }));
   const response = await handleRequest(
-    adminRequest("?key=correct-key&failed=1"),
+    adminRequest("correct-key", "?failed=1"),
     baseEnv({ SITES: store, DB: new MockD1(), ADMIN_KEY: "correct-key" }),
   );
   assert.equal(response.status, 200);
