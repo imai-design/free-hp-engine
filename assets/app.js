@@ -230,8 +230,12 @@
       await navigator.clipboard.writeText(url);
       generatedCopyStatus.textContent = "リンクをコピーしました。";
     } catch {
-      generatedCopyStatus.textContent = "リンクを選択しました。コピーしてください。";
       generatedLink.focus();
+      const selection = window.getSelection();
+      if (selection) selection.selectAllChildren(generatedLink);
+      generatedCopyStatus.textContent = selection && selection.toString() === url
+        ? "リンクを選択しました。コピーしてください。"
+        : "リンクを選択してコピーしてください。";
     }
   };
 

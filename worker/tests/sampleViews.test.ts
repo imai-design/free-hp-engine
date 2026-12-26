@@ -52,11 +52,8 @@ test("getSampleViews: 不正slugや未計測はnull/0件", async () => {
 });
 
 function env(sites: Map<string, string> = new Map(), views = new MemoryKv(), batchKey = "correct-key") {
-  const SITES = {
-    async get(key: string) {
-      return sites.get(key) ?? null;
-    },
-  };
+  const SITES = new MemoryKv();
+  SITES.values = sites;
   return { SITES, SAMPLE_VIEWS: views, BATCH_KEY: batchKey };
 }
 
