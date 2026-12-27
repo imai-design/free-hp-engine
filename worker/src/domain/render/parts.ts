@@ -31,7 +31,22 @@ export function escapeHtml(value: string): string {
 
 // ---- 住所から地域を取る（実住所16件で検証済み） ----
 
-const AREA_PATTERN = /(北海道|東京都|(?:京都|大阪)府|.{2,3}県)\s*([^\s0-9０-９]{1,10}?[市区町村])/u;
+const AREA_PATTERN = /(北海道|東京都|(?:京都|大阪)府|[^\s0-9０-９]{2,3}県)\s*([^\s0-9０-９]{2,11})/u;
+const MUNICIPALITY = /^.{1,10}?[市区町村]/u;
+
+// 最初の「町」「村」「市」が市名の一部になる場合だけ、都道府県と市名を照合する。
+// 一律に最長一致にすると「横浜市中区」や「茨木市市場町」まで拾ってしまう。
+const CITIES_WITH_INNER_SUFFIX: Readonly<Record<string, readonly string[]>> = {
+  福島県: ["田村市"],
+  東京都: ["武蔵村山市", "東村山市"],
+  新潟県: ["十日町市"],
+  石川県: ["野々市市"],
+  長野県: ["大町市"],
+  三重県: ["四日市市"],
+  広島県: ["廿日市市"],
+  長崎県: ["大村市"],
+};
+
 const COUNTY_PREFIX = /^.{1,4}郡/u;
 const CITY_MAX_LENGTH = 8;
 
@@ -39,10 +54,14 @@ export function parseArea(address: string | undefined): Area | null {
   if (!address) return null;
   const match = address.match(AREA_PATTERN);
   if (!match) return null;
+  const [, pref, rest] = match;
+  const municipality = CITIES_WITH_INNER_SUFFIX[pref]?.find((name) => rest.startsWith(name))
+    ?? rest.match(MUNICIPALITY)?.[0];
+  if (!municipality) return null;
   // 「北海道虻田郡倶知安町」→「倶知安町」。郡を残すと札に入らない。
-  const city = match[2].replace(COUNTY_PREFIX, "");
+  const city = municipality.replace(COUNTY_PREFIX, "");
   if (!city || city.length > CITY_MAX_LENGTH) return null;
-  return { pref: match[1], city, full: `${match[1]}${city}` };
+  return { pref, city, full: `${pref}${city}` };
 }
 
 // ---- キャッチコピーの正体判定 → ジャンル語 ----
