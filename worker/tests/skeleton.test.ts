@@ -64,7 +64,7 @@ const EXPECTED_SKELETONS_BY_INDUSTRY: Record<Industry, readonly SkeletonKey[]> =
   "美容・サロン": ["名刺", "短冊"],
   "教室・スクール": ["名刺", "短冊", "方眼"],
   "小売・物販": ["名刺", "短冊", "方眼", "看板"],
-  "修理・住まいのサービス": ["名刺", "短冊", "方眼"],
+  "修理・住まいのサービス": ["名刺", "短冊", "方眼", "指矩"],
   "士業・専門サービス": ["名刺", "短冊", "方眼", "看板"],
   "不動産・建設": ["名刺", "短冊", "方眼", "看板"],
   "医療・クリニック": ["名刺", "短冊", "方眼", "看板"],
@@ -101,7 +101,7 @@ test("暖簾は飲食店以外には絶対に割り当てない（審査指摘�
   }
 });
 
-// ---- ③ 5骨格それぞれがレンダリングできて、WCAG用のCSS変数を持つ ----
+// ---- ③ 全骨格それぞれがレンダリングできて、WCAG用のCSS変数を持つ ----
 
 const SKELETON_CASES: readonly { skeleton: SkeletonKey; industry: Industry }[] = [
   { skeleton: "名刺", industry: "その他" },
@@ -109,18 +109,19 @@ const SKELETON_CASES: readonly { skeleton: SkeletonKey; industry: Industry }[] =
   { skeleton: "短冊", industry: "美容・サロン" },
   { skeleton: "方眼", industry: "飲食店" },
   { skeleton: "看板", industry: "小売・物販" },
+  { skeleton: "指矩", industry: "修理・住まいのサービス" },
 ];
 
 const NEW_THEME_CASES = [
   {
     theme: "たのしい",
     temperature: "lively",
-    palettes: { 名刺: "木苺", 暖簾: "祭青", 短冊: "リボン", 方眼: "青空インク", 看板: "ネオン菫" },
+    palettes: { 名刺: "木苺", 暖簾: "祭青", 短冊: "リボン", 方眼: "青空インク", 看板: "ネオン菫", 指矩: "山吹" },
   },
   {
     theme: "しっとり",
     temperature: "moody",
-    palettes: { 名刺: "夜紫", 暖簾: "宵紫", 短冊: "宵霞", 方眼: "葡萄酒インク", 看板: "黒葡萄" },
+    palettes: { 名刺: "夜紫", 暖簾: "宵紫", 短冊: "宵霞", 方眼: "葡萄酒インク", 看板: "黒葡萄", 指矩: "葡萄茶" },
   },
 ] as const satisfies readonly {
   theme: ColorTheme;
@@ -128,7 +129,44 @@ const NEW_THEME_CASES = [
   palettes: Readonly<Record<SkeletonKey, string>>;
 }[];
 
-test("5骨格それぞれがレンダリングでき、--photo-aspect / --photo-max / --dye-max を必ず持つ", () => {
+test("指矩は修理・住まいだけに当たり、5テーマとも同じ入力から同じ配色・HTMLを作る", () => {
+  const skeleton = SKELETONS.find((s) => s.key === "指矩");
+  assert.ok(skeleton);
+  assert.deepEqual(skeleton.industries, ["修理・住まいのサービス"]);
+  const expected = ["弁柄", "藍墨", "青竹", "山吹", "葡萄茶"];
+  for (const [index, colorTheme] of COLOR_THEMES.entries()) {
+    const input = baseInput({ industry: "修理・住まいのサービス", colorTheme, storeName: "木戸建具店", address: "京都府宇治市" });
+    assert.equal(selectSkeleton(input), skeleton);
+    const html = renderSite(input, baseContent);
+    assert.ok(html.includes(`data-型="指矩" data-配色="${expected[index]}"`));
+    assert.equal(html, renderSite({ ...input }, { ...baseContent }));
+  }
+});
+
+test("指矩は電話・住所・営業時間を紹介より先に出し、空欄や写真の有無を反映する", () => {
+  const input = baseInput({ industry: "修理・住まいのサービス", storeName: "木戸 & 森", menuText: "調整 3,000円" });
+  const options = { skeleton: "指矩" } as const;
+  const html = renderSite(input, baseContent, options);
+  assert.ok(html.includes("<h1>木戸 &amp; 森</h1>"));
+  assert.ok(html.includes('class="drawing" aria-hidden="true"'));
+  assert.ok(html.includes("3,000円"));
+  const about = html.indexOf("<h2>仕事のご案内</h2>");
+  for (const value of ["tel:", "東京都武蔵野市吉祥寺本町1-2-3", "8:00〜18:00（月曜定休）"]) {
+    assert.ok(html.indexOf(value) > 0 && html.indexOf(value) < about, value);
+  }
+  const empty = renderSite(
+    { ...input, phone: undefined, address: undefined, businessHours: undefined, menuText: undefined },
+    baseContent,
+    options,
+  );
+  assert.ok(!empty.includes('class="contact"'));
+  assert.ok(!empty.includes("料金表"));
+  const photo = renderSite({ ...input, photo: "/s/workshop.jpg" }, baseContent, options);
+  assert.ok(photo.includes('<figure class="photo"><img src="/s/workshop.jpg"'));
+  assert.ok(!photo.includes('class="drawing"'));
+});
+
+test("全骨格がレンダリングでき、--photo-aspect / --photo-max / --dye-max を必ず持つ", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry });
     const html = renderSite(input, baseContent, { skeleton });
@@ -141,7 +179,7 @@ test("5骨格それぞれがレンダリングでき、--photo-aspect / --photo-
   }
 });
 
-test("5骨格の節見出しは店舗向けを維持し、office/company/clinicではVenueKind別の3見出しになる", () => {
+test("全骨格の節見出しは店舗向けを維持し、office/company/clinicではVenueKind別の3見出しになる", () => {
   const venueCases = [
     { industry: "士業・専門サービス", headings: ["業務内容", "主なご相談", "ご相談の前に"] },
     { industry: "不動産・建設", headings: ["事業内容", "取り扱い", "お問い合わせの前に"] },
@@ -162,7 +200,7 @@ test("5骨格の節見出しは店舗向けを維持し、office/company/clinic�
   }
 });
 
-test("新テーマ2つは入力検証を通り、各テーマ×5骨格で正しいdata-配色属性までレンダリングされる", () => {
+test("新テーマ2つは入力検証を通り、各テーマ×全骨格で正しいdata-配色属性までレンダリングされる", () => {
   assert.deepEqual(COLOR_THEMES, ["あたたかい", "落ち着いた", "さわやか", "たのしい", "しっとり"]);
 
   for (const { theme, temperature, palettes } of NEW_THEME_CASES) {
@@ -185,7 +223,7 @@ test("新テーマ2つは入力検証を通り、各テーマ×5骨格で正し�
   }
 });
 
-test("5骨格とも、写真あり/なし・住所なし・店名40文字・店名がラテン・highlights0件・見本(sample:true)で例外を投げない", () => {
+test("全骨格とも、写真あり/なし・住所なし・店名40文字・店名がラテン・highlights0件・見本(sample:true)で例外を投げない", () => {
   const png24byte = (width: number, height: number): string => {
     const bytes = [
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -219,7 +257,7 @@ test("5骨格とも、写真あり/なし・住所なし・店名40文字・店�
   }
 });
 
-test("見本の断り書きはsampleSourceで文言が変わる（5骨格すべて・threadsは地図由来の文言を含まない）", () => {
+test("見本の断り書きはsampleSourceで文言が変わる（全骨格・threadsは地図由来の文言を含まない）", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry });
     const mapHtml = renderSite(input, baseContent, { skeleton, sample: true });
@@ -230,7 +268,7 @@ test("見本の断り書きはsampleSourceで文言が変わる（5骨格すべ�
   }
 });
 
-test("5骨格のmap/threads見本は最上部に非公式・未承認・削除窓口の帯を出し、通常サイトには出さない", () => {
+test("全骨格のmap/threads見本は最上部に非公式・未承認・削除窓口の帯を出し、通常サイトには出さない", () => {
   const expected = "これは AIホームページ製作所（freehp.jp）が提案用に作った非公式の見本です。麦の香様の公式サイトではなく、承諾も得ていません。掲載を望まれない場合は info@freehp.jp までご連絡ください（すぐに非公開にします）。";
 
   for (const { skeleton, industry } of SKELETON_CASES) {
@@ -250,7 +288,7 @@ test("5骨格のmap/threads見本は最上部に非公式・未承認・削除�
 
 // ---- 匿名見本 sampleSource:"anonymous"（2026-08-21追加：社名を出さない仮名見本用） ----
 
-test("sampleSource:anonymousは上部の帯・本文の断り書き・フッターの3箇所すべてが架空見本向けの文言になり、旧文言（承諾・地図サービス・14日）を含まない（5骨格すべて）", () => {
+test("sampleSource:anonymousは上部の帯・本文の断り書き・フッターの3箇所すべてが架空見本向けの文言になり、旧文言（承諾・地図サービス・14日）を含まない（全骨格）", () => {
   for (const { skeleton, industry } of SKELETON_CASES) {
     const input = baseInput({ industry, storeName: "◯◯建設（見本）" });
     const html = renderSite(input, baseContent, { skeleton, sample: true, sampleSource: "anonymous" });
@@ -520,7 +558,7 @@ test("resolveHeadlineWord: 業種ラベルは見出し用に自然な言い方�
   }
 });
 
-test("見出し(h1相当)に業種ラベルがそのまま入らない（5骨格×対応業種を総当たり）", () => {
+test("見出し(h1相当)に業種ラベルがそのまま入らない（全骨格×対応業種を総当たり）", () => {
   // 言い換え前の生の業種ラベル。ページ内の他要素（kanban__meta のバッジ等）には出てよいが、
   // 見出し文にだけは出てはいけない。
   const RAW_INDUSTRY_LABEL: Record<Industry, string | null> = {
@@ -770,6 +808,18 @@ test("WCAG AA 4.5:1: 方眼の文字色は本文紙面(paper/band)の上で基�
     assert.ok(contrastRatio(pen, paper) >= AA_MIN_CONTRAST, `${palette.key}: pen/paper ${contrastRatio(pen, paper)}`);
     assert.ok(contrastRatio(pen, band) >= AA_MIN_CONTRAST, `${palette.key}: pen/band ${contrastRatio(pen, band)}`);
     assert.ok(contrastRatio(paper, pen) >= AA_MIN_CONTRAST, `${palette.key}: paper/pen ${contrastRatio(paper, pen)}`);
+  }
+});
+
+test("WCAG AA 4.5:1: 指矩の全配色で本文・補助・差し色と連絡先の反転表示を検算する", () => {
+  const skeleton = SKELETONS.find((s) => s.key === "指矩");
+  assert.ok(skeleton);
+  assert.equal(skeleton.palettes.length, 5);
+  const pairs = [["ink", "paper"], ["sub", "paper"], ["accent", "paper"], ["paper", "ink"]] as const;
+  for (const { key, vars } of skeleton.palettes) {
+    for (const [fg, bg] of pairs) {
+      assert.ok(contrastRatio(vars[fg], vars[bg]) >= AA_MIN_CONTRAST, `${key}: ${fg}/${bg}`);
+    }
   }
 });
 
